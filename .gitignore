@@ -1,0 +1,7 @@
+.claude/
+*.dll
+*.exp
+*.lib
+*.vbw
+*.ini
+ErrorTemplate.txt

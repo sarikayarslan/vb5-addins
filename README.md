@@ -1,0 +1,68 @@
+# VB5Tools
+
+A small, free add-in for the **Visual Basic 5.0 IDE (SP3)**. It adds a **VB5 Tools** submenu to the *Add-Ins* menu with three tools:
+
+| Tool | What it does |
+|---|---|
+| **Insert Error Handler** | Inserts an `On Error GoTo` block into the procedure under the cursor. The block comes from a template file you can edit. |
+| **Indent Procedure / Module / Project** | Re-indents code: `If`, `For`, `Do`, `While`, `With`, `Select Case`, `Type`, `Enum`, and line continuations. Labels and line numbers stay in column 1. |
+| **Audit Project** | Writes a text report: missing `Option Explicit`, unused variables, constants, API declarations and procedures, and form/control names that don't use the expected prefixes. |
+
+It is written in plain VB5. It has no external dependencies, and you don't need a Microsoft Office install.
+
+## Build and install
+
+1. Download this repository (green **Code** button → *Download ZIP*) and extract it.
+2. Open `src\VB5Tools.vbp` in VB5.
+   - If *Project → References* shows **MISSING: Microsoft Visual Basic 5.0 Extensibility**, untick it and tick the one on your machine (`VB5EXT.OLB`).
+3. Run **File → Make VB5Tools.dll**. VB registers the DLL automatically.
+4. With the project still open, type this in the **Immediate window** (Ctrl+G) and press Enter:
+   ```
+   AddToINI
+   ```
+   This adds `VB5Tools.Connect` to `VBADDIN.INI`.
+5. Restart VB. Open **Add-Ins → Add-In Manager**, tick **VB5Tools**, and optionally tick *Load on Startup*.
+
+To use the DLL on another PC, copy `VB5Tools.dll` there and run `regsvr32 VB5Tools.dll`. Then add this line under `[Add-Ins32]` in `C:\Windows\VBADDIN.INI`:
+```
+VB5Tools.Connect=0
+```
+
+## Settings
+
+The first time it runs, the add-in creates two files next to the DLL:
+
+- **`VB5Tools.ini`** (*VB5 Tools → Settings...*)
+  - `[Indent]`: `Width` (default 4) and `FixedContinuation` (1 = continuation lines get one extra level, 0 = keep their relative alignment).
+  - `[Audit]`: turns each check on or off (`1`/`0`). `CheckErrorHandlers` lists procedures with no `On Error`. It is off by default.
+  - `[ComponentPrefixes]` and `[ControlPrefixes]`: allowed name prefixes, comma separated. The key is the component type, or the control's class name (`TextBox=txt`, `MSFlexGrid=flx,grd` ...). Add or change entries to match your own naming convention. A key with no entry is not checked.
+- **`ErrorTemplate.txt`** (*VB5 Tools → Edit Error Template...*)
+  - Text under `[TOP]` goes right after the procedure declaration. Text under `[BOTTOM]` goes right before `End Sub` / `End Function` / `End Property`.
+  - Placeholders: `{PROC}`, `{KIND}` (`Sub`/`Function`/`Property`), `{MODULE}`, `{PROJECT}`.
+
+Default template:
+```vb
+    On Error GoTo ErrHandler
+    ...
+ExitHere:
+    Exit {KIND}
+ErrHandler:
+    MsgBox "Error " & Err.Number & ": " & Err.Description, vbExclamation, "{MODULE}.{PROC}"
+    Resume ExitHere
+```
+
+## Notes and limitations
+
+- **Back up or commit your code before you run *Indent Project* for the first time.** The indenter only rewrites lines whose indentation changed, but it is a heuristic, not a full VB parser.
+- "Unused" findings in the audit are also heuristic. Before you delete anything, check for code that is called late-bound (through `Object`), called from another project, or listed as `Public` members of public classes in ActiveX projects. Public members of class modules and user controls are not checked, for this reason.
+- If your files are under source control and not checked out, they are read-only. VB lets you change the code in memory, but it can't save it.
+- Reports go to `%TEMP%\VB5Tools_Audit.txt` and open in Notepad.
+- It should also work in VB6 after you switch the Extensibility reference to `VB6EXT.OLB`. This hasn't been tested.
+
+## Status
+
+Early version (1.0). Issues and pull requests are welcome.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

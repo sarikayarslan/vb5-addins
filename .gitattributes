@@ -1,0 +1,5 @@
+# VB5 needs CRLF line endings; store these files byte-for-byte
+*.vbp -text
+*.bas -text
+*.cls -text
+*.frm -text
