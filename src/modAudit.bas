@@ -189,7 +189,7 @@ End Sub
 '---- unused declarations -------------------------------------
 
 ' Names declared by "a As Long, b(10) As String, c$" / "A = 1, B = 2"
-Private Function DeclNames(ByVal sRest As String) As Collection
+Public Function DeclNames(ByVal sRest As String) As Collection
     Dim c As New Collection, i As Long, depth As Long, ch As String, sPiece As String
     For i = 1 To Len(sRest)
         ch = Mid$(sRest, i, 1)

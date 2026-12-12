@@ -5,6 +5,7 @@ A small, free add-in for the **Visual Basic 5.0 IDE (SP3)**. It adds a **VB5 Too
 | Tool | What it does |
 |---|---|
 | **Insert Error Handler** | Inserts an `On Error GoTo` block into the procedure under the cursor. The block comes from a template file you can edit. |
+| **Go to Definition** | Jumps to where the name under the cursor is declared: a local variable, a parameter, a module-level variable, a constant, a `Type`/`Enum`, an API declaration, a procedure, or a control. Search order: current procedure → current module → `Public` members of other modules. `frmX.Foo` looks only in `frmX`. If more than one match is found, you pick one from a numbered list. |
 | **Find References** | Lists every line in the project that uses the name under the cursor (or the selected name), with its module, procedure and line number. Comments and string contents are ignored. |
 | **Indent Procedure / Module / Project** | Re-indents code: `If`, `For`, `Do`, `While`, `With`, `Select Case`, `Type`, `Enum`, and line continuations. Labels and line numbers stay in column 1. |
 | **Audit Project** | Writes a text report: missing `Option Explicit`, unused variables, constants, API declarations and procedures, and form/control names that don't use the expected prefixes. |

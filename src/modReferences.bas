@@ -12,14 +12,14 @@ Public Sub FindReferences()
     Dim sName As String, sNameU As String, sReport As String, sSection As String
     Dim L() As String, n As Long, i As Long, nDecl As Long
     Dim pname As String, pk As vbext_ProcKind, sWhere As String, sMark As String
-    Dim nHits As Long, nMods As Long
+    Dim nHits As Long, nMods As Long, sQual As String
 
     Set cp = gVBInst.ActiveCodePane
     If cp Is Nothing Then
         MsgBox "Open a code window and place the cursor on a name.", vbInformation, APP_TITLE
         Exit Sub
     End If
-    sName = NameAtCursor(cp)
+    sName = NameAtCursor(cp, sQual)
     If Len(sName) = 0 Then
         MsgBox "Place the cursor on a procedure or variable name.", vbInformation, APP_TITLE
         Exit Sub
@@ -70,30 +70,44 @@ Public Sub FindReferences()
     ShowReport "References", sReport
 End Sub
 
-' Selected text if a single-line selection exists, otherwise the identifier under the cursor
-Private Function NameAtCursor(cp As VBIDE.CodePane) As String
-    Dim sl As Long, sc As Long, el As Long, ec As Long, s As String, a As Long, b As Long
+' Selected text if a single-line selection exists, otherwise the identifier under the cursor.
+' sQual receives the object before a dot ("frmMain" for frmMain.Foo), or "".
+Public Function NameAtCursor(cp As VBIDE.CodePane, sQual As String) As String
+    Dim sl As Long, sc As Long, el As Long, ec As Long, s As String, a As Long, b As Long, q As Long
 
+    sQual = ""
     cp.GetSelection sl, sc, el, ec
     s = cp.CodeModule.Lines(sl, 1)
 
     If sl = el And ec > sc Then
+        a = sc
         NameAtCursor = FirstIdent(Mid$(s, sc, ec - sc))
-        Exit Function
+    Else
+        ' cursor sits before character sc; walk left and right over word characters
+        a = sc
+        Do While a > 1
+            If Not IsWordChar(Mid$(s, a - 1, 1)) Then Exit Do
+            a = a - 1
+        Loop
+        b = sc
+        Do While b <= Len(s)
+            If Not IsWordChar(Mid$(s, b, 1)) Then Exit Do
+            b = b + 1
+        Loop
+        If b > a Then NameAtCursor = Mid$(s, a, b - a)
     End If
 
-    ' cursor sits before character sc; walk left and right over word characters
-    a = sc
-    Do While a > 1
-        If Not IsWordChar(Mid$(s, a - 1, 1)) Then Exit Do
-        a = a - 1
-    Loop
-    b = sc
-    Do While b <= Len(s)
-        If Not IsWordChar(Mid$(s, b, 1)) Then Exit Do
-        b = b + 1
-    Loop
-    If b > a Then NameAtCursor = Mid$(s, a, b - a)
+    ' qualifier: identifier right before a "."
+    If a > 2 Then
+        If Mid$(s, a - 1, 1) = "." Then
+            q = a - 1
+            Do While q > 1
+                If Not IsWordChar(Mid$(s, q - 1, 1)) Then Exit Do
+                q = q - 1
+            Loop
+            sQual = Mid$(s, q, a - 1 - q)
+        End If
+    End If
 End Function
 
 Private Function PadRight(ByVal s As String, ByVal w As Long) As String

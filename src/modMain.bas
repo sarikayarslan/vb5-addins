@@ -14,6 +14,7 @@ Public Sub RunCommand(ByVal sCmd As String)
     On Error GoTo Fail
     Select Case sCmd
     Case "ERR":      InsertErrorHandler
+    Case "GOTO":     GoToDefinition
     Case "REFS":     FindReferences
     Case "IND_PROC": IndentProcedure
     Case "IND_MOD":  IndentCurrentModule

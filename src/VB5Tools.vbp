@@ -9,6 +9,7 @@ Module=modErrorHandler; modErrorHandler.bas
 Module=modIndent; modIndent.bas
 Module=modAudit; modAudit.bas
 Module=modReferences; modReferences.bas
+Module=modGoto; modGoto.bas
 Startup="(None)"
 ExeName32="VB5Tools.dll"
 Name="VB5Tools"
