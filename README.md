@@ -1,10 +1,11 @@
 # VB5Tools
 
-A small, free add-in for the **Visual Basic 5.0 IDE (SP3)**. It adds a **VB5 Tools** submenu to the *Add-Ins* menu with three tools:
+A small, free add-in for the **Visual Basic 5.0 IDE (SP3)**. It adds a **VB5 Tools** submenu to the *Add-Ins* menu with these tools:
 
 | Tool | What it does |
 |---|---|
 | **Insert Error Handler** | Inserts an `On Error GoTo` block into the procedure under the cursor. The block comes from a template file you can edit. |
+| **Find References** | Lists every line in the project that uses the name under the cursor (or the selected name), with its module, procedure and line number. Comments and string contents are ignored. |
 | **Indent Procedure / Module / Project** | Re-indents code: `If`, `For`, `Do`, `While`, `With`, `Select Case`, `Type`, `Enum`, and line continuations. Labels and line numbers stay in column 1. |
 | **Audit Project** | Writes a text report: missing `Option Explicit`, unused variables, constants, API declarations and procedures, and form/control names that don't use the expected prefixes. |
 
@@ -56,7 +57,8 @@ ErrHandler:
 - **Back up or commit your code before you run *Indent Project* for the first time.** The indenter only rewrites lines whose indentation changed, but it is a heuristic, not a full VB parser.
 - "Unused" findings in the audit are also heuristic. Before you delete anything, check for code that is called late-bound (through `Object`), called from another project, or listed as `Public` members of public classes in ActiveX projects. Public members of class modules and user controls are not checked, for this reason.
 - If your files are under source control and not checked out, they are read-only. VB lets you change the code in memory, but it can't save it.
-- Reports go to `%TEMP%\VB5Tools_Audit.txt` and open in Notepad.
+- Reports go to `%TEMP%\VB5Tools_Audit.txt` and `%TEMP%\VB5Tools_References.txt` and open in Notepad.
+- Find References matches by name. Members of other objects that have the same name (for example `.Caption`) are listed too.
 - It should also work in VB6 after you switch the Extensibility reference to `VB6EXT.OLB`. This hasn't been tested.
 
 ## Status

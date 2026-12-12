@@ -37,6 +37,7 @@ Private Sub IDTExtensibility_OnConnection(ByVal VBInst As Object, ByVal ConnectM
     mPopup.Caption = "VB5 &Tools"
 
     AddItem "Insert &Error Handler", "ERR", False
+    AddItem "Find &References", "REFS", True
     AddItem "Indent &Procedure", "IND_PROC", True
     AddItem "Indent &Module", "IND_MOD", False
     AddItem "Indent Pro&ject", "IND_PRJ", False
