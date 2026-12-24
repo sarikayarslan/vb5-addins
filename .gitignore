@@ -5,3 +5,4 @@
 *.vbw
 *.ini
 ErrorTemplate.txt
+__pycache__/

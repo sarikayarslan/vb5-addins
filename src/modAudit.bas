@@ -6,7 +6,7 @@ Attribute VB_Name = "modAudit"
 Option Explicit
 
 ' vbext_ComponentType values
-Private Const CT_STDMODULE As Long = 1
+Public Const CT_STDMODULE As Long = 1
 Private Const CT_CLASSMODULE As Long = 2
 Private Const CT_VBFORM As Long = 5
 Private Const CT_VBMDIFORM As Long = 6

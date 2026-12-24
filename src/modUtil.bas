@@ -282,6 +282,62 @@ Public Function CommentContinues(ByVal s As String) As Boolean
     Next
 End Function
 
+' Position of the first whole-word sWord in sText, or 0 (pass both upper case)
+Public Function WordPos(ByVal sText As String, ByVal sWord As String) As Long
+    Dim p As Long, bStart As Boolean
+    If Len(sWord) = 0 Then Exit Function
+    p = InStr(1, sText, sWord, vbBinaryCompare)
+    Do While p > 0
+        bStart = True
+        If p > 1 Then bStart = Not IsWordChar(Mid$(sText, p - 1, 1))
+        If bStart And Not IsWordChar(Mid$(sText, p + Len(sWord), 1)) Then
+            WordPos = p
+            Exit Function
+        End If
+        p = InStr(p + 1, sText, sWord, vbBinaryCompare)
+    Loop
+End Function
+
+' Name declared by a Sub/Function/Property line, or "". u = upper-case code.
+Public Function DeclaredProc(ByVal u As String) As String
+    u = StripModifiers(u)
+    If StartsWithWord(u, "SUB") Or StartsWithWord(u, "FUNCTION") Then
+        DeclaredProc = FirstIdent(Mid$(u, Len(FirstIdent(u)) + 1))
+    ElseIf StartsWithWord(u, "PROPERTY") Then
+        u = TrimWS(Mid$(u, 9))                                      ' Get/Let/Set
+        DeclaredProc = FirstIdent(Mid$(u, Len(FirstIdent(u)) + 1))
+    End If
+End Function
+
+' Type of sNameU in a declaration: "DIM A, F AS NEW FRMX" -> "FRMX" for F.
+' "" if the declaration gives no type. Both arguments upper case.
+Public Function TypeOfName(ByVal u As String, ByVal sNameU As String) As String
+    Dim p As Long, depth As Long, ch As String, s As String
+    p = WordPos(u, sNameU)
+    If p = 0 Then Exit Function
+    u = TrimWS(Mid$(u, p + Len(sNameU)))
+    If Left$(u, 1) = "(" Then
+        ' skip array bounds or parameters
+        For p = 1 To Len(u)
+            ch = Mid$(u, p, 1)
+            If ch = "(" Then depth = depth + 1
+            If ch = ")" Then depth = depth - 1
+            If depth = 0 Then Exit For
+        Next
+        u = TrimWS(Mid$(u, p + 1))
+    End If
+    If Not StartsWithWord(u, "AS") Then Exit Function
+    u = TrimWS(Mid$(u, 3))
+    If StartsWithWord(u, "NEW") Then u = TrimWS(Mid$(u, 4))
+    s = FirstIdent(u)
+    ' keep a library prefix, so ADODB.Recordset is not taken for a project class
+    Do While Len(s) > 0 And Mid$(u, Len(s) + 1, 1) = "."
+        s = s & "." & FirstIdent(Mid$(u, Len(s) + 2))
+        If Right$(s, 1) = "." Then Exit Do
+    Loop
+    TypeOfName = s
+End Function
+
 ' Whole-word occurrences of word in text (binary compare: pass both upper case)
 Public Function CountWord(sText As String, ByVal sWord As String) As Long
     Dim p As Long, n As Long, L As Long

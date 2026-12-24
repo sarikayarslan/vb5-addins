@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 
+import vb_lint
+
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 
 
@@ -31,7 +33,8 @@ def procs(name, wanted):
 def port():
     code = "\n\n".join([
         procs("modUtil.bas", ["IMax", "LTrimWS", "TrimWS", "FirstIdent", "StartsWithWord", "EndsWithWord",
-                              "StripModifiers", "CodePart", "HasContinuation", "LogicalCode", "CommentContinues"]),
+                              "StripModifiers", "CodePart", "HasContinuation", "LogicalCode", "CommentContinues",
+                              "WordPos", "DeclaredProc", "TypeOfName"]),
         procs("modIndent.bas", ["IndentRange", "Classify", "StatementEnd", "ClassifyStatement",
                                 "IsLabel", "Push", "TopKind", "PopTo"]),
         procs("modAudit.bas", ["DeclNames", "AddDeclName"]),
@@ -77,6 +80,26 @@ Sub TestDecl(src)
 End Sub
 SetLocale 1055
 '''
+
+# upper-case declaration, name -> type
+TYPES = {
+    ('DIM F AS FRMFATURA', 'F'): 'FRMFATURA',
+    ('DIM FF AS LONG, F AS NEW CLSX', 'F'): 'CLSX',
+    ('DIM F(1 TO 3) AS CLSX', 'F'): 'CLSX',
+    ('PRIVATE SUB A(BYVAL N AS LONG, F AS FRMX)', 'F'): 'FRMX',
+    ('PUBLIC FUNCTION F(BYVAL N AS LONG) AS CLSX', 'F'): 'CLSX',
+    ('DIM RS AS ADODB.RECORDSET', 'RS'): 'ADODB.RECORDSET',
+    ('DIM F, G AS CLSX', 'F'): '',
+}
+
+PROCS = {
+    'PRIVATE SUB CMBSEHIR_CLICK()': 'CMBSEHIR_CLICK',
+    'PUBLIC STATIC FUNCTION F(X AS LONG) AS LONG': 'F',
+    'PROPERTY GET AD() AS STRING': 'AD',
+    'END SUB': '',
+    'EXIT FUNCTION': '',
+    'PRIVATE DECLARE FUNCTION G LIB': '',
+}
 
 # Expected layout; the input is the same text with leading blanks removed.
 INDENT = {
@@ -194,7 +217,10 @@ def main():
     cases += [(n, "TestIndent", src, want) for n, (src, want) in INDENT_FULL.items()]
     cases += [(src, "TestDecl", src, want) for src, want in DECL.items()]
 
-    calls = "\n".join('%s "%s"' % (fn, src.replace('"', '""')) for _, fn, src, _ in cases)
+    cases += [(f"type of {n} in {d}", "WScript.Echo TypeOfName", d + '", "' + n, w) for (d, n), w in TYPES.items()]
+    cases += [("procedure in " + d, "WScript.Echo DeclaredProc", d, w) for d, w in PROCS.items()]
+
+    calls = "\n".join('%s("%s")' % (fn, src if fn.startswith("WScript") else src.replace('"', '""')) for _, fn, src, _ in cases)
     with tempfile.TemporaryDirectory() as tmp:
         vbs = pathlib.Path(tmp) / "test.vbs"
         vbs.write_text(SHIM + calls + "\n\n" + port() + "\n", encoding="ascii")
@@ -209,7 +235,9 @@ def main():
         print(("ok    " if ok else "FAIL  ") + name)
         if not ok:
             print("  want: " + want + "\n  have: " + have)
-    for e in static_checks():
+    sources = {f.name: read(f.name) for f in SRC.iterdir() if f.suffix in (".bas", ".cls")}
+    missed = ["linter missed: " + w for w in vb_lint.self_test()]
+    for e in static_checks() + vb_lint.lint(sources) + missed:
         failed += 1
         print("FAIL  " + e)
     print(f"{len(cases)} cases + static checks, {failed} failed")

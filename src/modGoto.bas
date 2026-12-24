@@ -2,8 +2,10 @@ Attribute VB_Name = "modGoto"
 '==============================================================
 ' VB5Tools - Go to Definition.
 ' Jumps to where the name under the cursor is declared.
-' Search order: locals/parameters of the current procedure,
-' current module, then the other modules (Public members only).
+' Foo      : locals/parameters, current module and its controls, then
+'            what other modules make visible everywhere.
+' frmX.Foo : only that component. For a variable (f.Foo) its declared
+'            type decides; As Object/Form lists every match.
 '==============================================================
 Option Explicit
 
@@ -12,11 +14,9 @@ Private Const MAX_CHOICES As Long = 15
 Private mHits As Collection     ' items: Array(componentName, line, description)
 
 Public Sub GoToDefinition()
-    Dim cp As VBIDE.CodePane, cm As VBIDE.CodeModule, other As VBIDE.CodeModule
-    Dim prj As VBIDE.VBProject, comp As VBIDE.VBComponent
-    Dim sName As String, sNameU As String, sQual As String, sCur As String
-    Dim L() As String, sl As Long, sc As Long, el As Long, ec As Long
-    Dim pname As String, pk As vbext_ProcKind, startL As Long, bodyL As Long, declEnd As Long, endL As Long
+    Dim cp As VBIDE.CodePane, cm As VBIDE.CodeModule, prj As VBIDE.VBProject
+    Dim sName As String, sNameU As String, sQual As String, sCur As String, sType As String
+    Dim sl As Long, sc As Long, el As Long, ec As Long
 
     Set cp = gVBInst.ActiveCodePane
     If cp Is Nothing Then
@@ -34,42 +34,90 @@ Public Sub GoToDefinition()
     Set prj = gVBInst.ActiveVBProject
     Set mHits = New Collection
 
-    If UCase$(sQual) = "ME" Then sQual = sCur
+    cp.GetSelection sl, sc, el, ec
 
-    If Len(sQual) > 0 And ComponentExists(prj, sQual) Then
-        ' frmMain.Foo / modX.Foo: look only in that component
-        Set comp = prj.VBComponents(sQual)
-        SearchModule comp.CodeModule, sNameU, (UCase$(sQual) <> UCase$(sCur))
-        If mHits.Count = 0 Then SearchControls comp, sName
+    If UCase$(sQual) = "ME" Then sQual = sCur
+    If Len(sQual) = 0 Then
+        FindUnqualified prj, cm, sNameU, sl
+        If mHits.Count = 0 And ComponentExists(prj, sName) Then AddHit sName, 0, "component"
+    ElseIf ComponentExists(prj, sQual) Then
+        SearchComponent prj, sQual, sNameU, sCur
     Else
-        If Len(sQual) = 0 Then
-            ' locals and parameters of the procedure under the cursor
-            cp.GetSelection sl, sc, el, ec
-            If LoadLines(cm, L) > 0 Then
-                If GetProcAt(cm, L, sl, pname, pk, startL, bodyL, declEnd, endL) Then
-                    SearchLocals sCur, L, bodyL, declEnd, endL, sNameU
-                End If
-            End If
-            If mHits.Count = 0 Then SearchModule cm, sNameU, False
-            If mHits.Count = 0 Then SearchControls cm.Parent, sName
-            If mHits.Count = 0 And ComponentExists(prj, sName) Then AddHit sName, 0, "component"
-        End If
-        ' other modules (or any module for obj.Member)
-        If mHits.Count = 0 Then
-            For Each comp In prj.VBComponents
-                If Len(sQual) > 0 Or UCase$(comp.Name) <> UCase$(sCur) Then
-                    Set other = Nothing
-                    On Error Resume Next
-                    Set other = comp.CodeModule
-                    On Error GoTo 0
-                    If Not other Is Nothing Then SearchModule other, sNameU, True
-                End If
-            Next
-        End If
+        sType = QualifierType(prj, cm, UCase$(sQual), sl)
+        Select Case sType
+        Case "", "OBJECT", "VARIANT", "FORM", "MDIFORM", "CONTROL"
+            SearchEverywhere prj, sNameU            ' type unknown: offer all matches
+        Case Else
+            If ComponentExists(prj, sType) Then SearchComponent prj, sType, sNameU, sCur
+        End Select
     End If
 
     ShowResult prj, sName
 End Sub
+
+'---- search scopes -------------------------------------------
+
+' A name without a qualifier, following VB's own scope rules
+Private Sub FindUnqualified(prj As VBIDE.VBProject, cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal lineNo As Long)
+    Dim comp As VBIDE.VBComponent, other As VBIDE.CodeModule, L() As String
+    Dim pname As String, pk As vbext_ProcKind, startL As Long, bodyL As Long, declEnd As Long, endL As Long
+
+    If LoadLines(cm, L) > 0 Then
+        If GetProcAt(cm, L, lineNo, pname, pk, startL, bodyL, declEnd, endL) Then
+            SearchLocals cm.Parent.Name, L, bodyL, declEnd, endL, sNameU
+        End If
+    End If
+    If mHits.Count = 0 Then SearchModule cm, sNameU, False, False
+    If mHits.Count = 0 Then SearchControls cm.Parent, sNameU
+    If mHits.Count > 0 Then Exit Sub
+
+    ' Public members of forms and classes need a qualifier, their Types/Enums do not
+    For Each comp In prj.VBComponents
+        If UCase$(comp.Name) <> UCase$(cm.Parent.Name) Then
+            Set other = ModuleOf(comp)
+            If Not other Is Nothing Then SearchModule other, sNameU, True, (comp.Type <> CT_STDMODULE)
+        End If
+    Next
+End Sub
+
+Private Sub SearchComponent(prj As VBIDE.VBProject, ByVal sComp As String, ByVal sNameU As String, ByVal sCur As String)
+    Dim comp As VBIDE.VBComponent, cm As VBIDE.CodeModule
+    Set comp = prj.VBComponents(sComp)
+    Set cm = ModuleOf(comp)
+    If Not cm Is Nothing Then SearchModule cm, sNameU, (UCase$(sComp) <> UCase$(sCur)), False
+    If mHits.Count = 0 Then SearchControls comp, sNameU
+End Sub
+
+Private Sub SearchEverywhere(prj As VBIDE.VBProject, ByVal sNameU As String)
+    Dim comp As VBIDE.VBComponent, cm As VBIDE.CodeModule
+    For Each comp In prj.VBComponents
+        Set cm = ModuleOf(comp)
+        If Not cm Is Nothing Then SearchModule cm, sNameU, True, False
+    Next
+End Sub
+
+' Declared type (upper case) of the variable or control before the dot, or ""
+Private Function QualifierType(prj As VBIDE.VBProject, cm As VBIDE.CodeModule, ByVal sQualU As String, ByVal lineNo As Long) As String
+    Dim h As Variant, comp As VBIDE.VBComponent, L() As String, n As Long, j As Long
+
+    FindUnqualified prj, cm, sQualU, lineNo
+    If mHits.Count > 0 Then
+        h = mHits(1)
+        Set comp = prj.VBComponents(CStr(h(0)))
+        If h(1) = 0 Then
+            QualifierType = UCase$(ControlClass(comp, sQualU))
+        Else
+            n = LoadLines(comp.CodeModule, L)
+            QualifierType = TypeOfName(UCase$(LogicalCode(L, CLng(h(1)), n, j)), sQualU)
+        End If
+    End If
+    Set mHits = New Collection
+End Function
+
+Private Function ModuleOf(comp As VBIDE.VBComponent) As VBIDE.CodeModule
+    On Error Resume Next        ' resource files etc. have no code module
+    Set ModuleOf = comp.CodeModule
+End Function
 
 '---- result handling -----------------------------------------
 
@@ -108,7 +156,7 @@ Private Sub ShowResult(prj As VBIDE.VBProject, ByVal sName As String)
 End Sub
 
 Private Sub GoToHit(prj As VBIDE.VBProject, h As Variant, ByVal sName As String)
-    Dim comp As VBIDE.VBComponent, cm As VBIDE.CodeModule, lineNo As Long, col As Long
+    Dim comp As VBIDE.VBComponent, cm As VBIDE.CodeModule, lineNo As Long, col As Long, sNameU As String
 
     Set comp = prj.VBComponents(CStr(h(0)))
     lineNo = h(1)
@@ -120,14 +168,15 @@ Private Sub GoToHit(prj As VBIDE.VBProject, h As Variant, ByVal sName As String)
         Exit Sub
     End If
 
+    sNameU = UCase$(sName)
     Set cm = comp.CodeModule
     cm.CodePane.Show
-    col = InStr(1, cm.Lines(lineNo, 1), sName, vbTextCompare)
+    col = WordPos(UCase$(cm.Lines(lineNo, 1)), sNameU)
     ' the name may be on a continuation line of the declaration
     Do While col = 0 And lineNo < cm.CountOfLines
         If Not HasContinuation(CodePart(cm.Lines(lineNo, 1))) Then Exit Do
         lineNo = lineNo + 1
-        col = InStr(1, cm.Lines(lineNo, 1), sName, vbTextCompare)
+        col = WordPos(UCase$(cm.Lines(lineNo, 1)), sNameU)
     Loop
     If col = 0 Then
         lineNo = h(1)
@@ -202,8 +251,9 @@ Private Sub SearchLocals(ByVal sComp As String, L() As String, ByVal bodyL As Lo
 End Sub
 
 ' Declarations section and procedures of one module.
-' bOther = True: the module is not the current one, so Private members are skipped.
-Private Sub SearchModule(cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal bOther As Boolean)
+' bOther: not the current module, so Private members are skipped.
+' bTypesOnly: look only for Type/Enum names and Enum members.
+Private Sub SearchModule(cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal bOther As Boolean, ByVal bTypesOnly As Boolean)
     Dim L() As String, n As Long, i As Long, j As Long, nDecl As Long, sComp As String
     Dim sCode As String, u As String, u2 As String, sRest As String, r As String
     Dim bPrivate As Boolean, sBlock As String, bSkipBlock As Boolean, nm As Variant
@@ -238,8 +288,8 @@ Private Sub SearchModule(cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal b
                 sBlock = FirstIdent(u2)
                 bSkipBlock = (bOther And bPrivate)
                 If Not bSkipBlock Then CheckName FirstIdent(Mid$(sRest, Len(sBlock) + 1)), sNameU, sComp, i, LCase$(sBlock)
-            ElseIf bOther And bPrivate Then
-                ' not visible from other modules
+            ElseIf bTypesOnly Or (bOther And bPrivate) Then
+                ' not visible from the current module
             ElseIf StartsWithWord(u2, "DECLARE") Then
                 r = TrimWS(Mid$(sRest, 8))
                 r = TrimWS(Mid$(r, Len(FirstIdent(r)) + 1))
@@ -260,6 +310,7 @@ Private Sub SearchModule(cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal b
         End If
     Next
 
+    If bTypesOnly Then Exit Sub
     lineNo = nDecl + 1
     Do While lineNo <= n
         pname = cm.ProcOfLine(lineNo, pk)
@@ -294,18 +345,25 @@ Private Function ProcDesc(ByVal pk As vbext_ProcKind, ByVal sDeclLine As String)
     End Select
 End Function
 
-' Controls on a form / user control / property page / user document
-Private Sub SearchControls(comp As VBIDE.VBComponent, ByVal sName As String)
-    Dim des As Object, ctl As Object, sCls As String
+' Class name of a control on a form / user control / property page / user document, or ""
+Public Function ControlClass(comp As VBIDE.VBComponent, ByVal sNameU As String) As String
+    Dim des As Object, ctl As Object, sFound As String
     On Error Resume Next
     Set des = comp.Designer
-    If des Is Nothing Then Exit Sub
+    If des Is Nothing Then Exit Function
     For Each ctl In des.VBControls
-        If UCase$(ctl.Properties("Name").Value) = UCase$(sName) Then
-            sCls = ""
-            sCls = ctl.ClassName
-            AddHit comp.Name, 0, "Control (" & sCls & ") on the form"
-            Exit Sub
+        sFound = ""
+        sFound = ctl.Properties("Name").Value
+        If UCase$(sFound) = sNameU Then
+            ControlClass = "control"            ' in case ClassName fails
+            ControlClass = ctl.ClassName
+            Exit Function
         End If
     Next
+End Function
+
+Private Sub SearchControls(comp As VBIDE.VBComponent, ByVal sNameU As String)
+    Dim sCls As String
+    sCls = ControlClass(comp, sNameU)
+    If Len(sCls) > 0 Then AddHit comp.Name, 0, "Control (" & sCls & ")"
 End Sub

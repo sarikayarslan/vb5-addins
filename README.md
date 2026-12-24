@@ -5,8 +5,8 @@ A small, free add-in for the **Visual Basic 5.0 IDE (SP3)**. It adds a **VB5 Too
 | Tool | What it does |
 |---|---|
 | **Insert Error Handler** | Inserts an `On Error GoTo` block into the procedure under the cursor. The block comes from a template file you can edit. |
-| **Go to Definition** | Jumps to where the name under the cursor is declared: a local variable, a parameter, a module-level variable, a constant, a `Type`/`Enum`, an API declaration, a procedure, or a control. Search order: current procedure → current module → `Public` members of other modules. `frmX.Foo` looks only in `frmX`. If more than one match is found, you pick one from a numbered list. |
-| **Find References** | Lists every line in the project that uses the name under the cursor (or the selected name), with its module, procedure and line number. Comments and string contents are ignored. |
+| **Go to Definition** | Jumps to where the name under the cursor is declared: a local variable, a parameter, a module-level variable, a constant, a `Type`/`Enum`, an API declaration, a procedure, or a control. It follows VB's scope rules: current procedure → current module → public names of standard modules. `frmX.Foo` looks only in `frmX`, and `f.Foo` looks in the type `f` is declared as. If the type is unknown (`As Object`), you pick from a numbered list. |
+| **Find References** | Lists every line in the project that uses the name under the cursor (or the selected name), with its module, procedure and line number. Event procedures of a control (`cmdOK_Click`) are listed too. Comments and string contents are ignored. |
 | **Indent Procedure / Module / Project** | Re-indents code: `If`, `For`, `Do`, `While`, `With`, `Select Case`, `Type`, `Enum`, and line continuations. Labels and line numbers stay in column 1. |
 | **Audit Project** | Writes a text report: missing `Option Explicit`, unused variables, constants, API declarations and procedures, and form/control names that don't use the expected prefixes. |
 
@@ -64,7 +64,7 @@ ErrHandler:
 
 ## Tests
 
-`python tests/run_tests.py` (Windows, Python 3) runs the indenter and declaration parser under VBScript and checks the source files for common VB5 problems. It doesn't replace a build in VB5.
+`python tests/run_tests.py` (Windows, Python 3) runs the text-handling code under VBScript, and checks the source for VB6-only functions, undeclared names, wrong argument counts and unbalanced blocks. It doesn't replace a build in VB5.
 
 ## Status
 

@@ -13,6 +13,7 @@ Public Sub FindReferences()
     Dim L() As String, n As Long, i As Long, nDecl As Long
     Dim pname As String, pk As vbext_ProcKind, sWhere As String, sMark As String
     Dim nHits As Long, nMods As Long, sQual As String
+    Dim u As String, sProcU As String, bUses As Boolean, bEvents As Boolean
 
     Set cp = gVBInst.ActiveCodePane
     If cp Is Nothing Then
@@ -36,17 +37,30 @@ Public Sub FindReferences()
             n = LoadLines(cm, L)
             nDecl = cm.CountOfDeclarationLines
             sSection = ""
+            ' Name_Xxx procedures belong to the name if it is a control here,
+            ' a WithEvents variable or an implemented interface
+            bEvents = (Len(ControlClass(comp, sNameU)) > 0)
             For i = 1 To n
-                If CountWord(UCase$(CodePart(L(i))), sNameU) > 0 Then
-                    sMark = ""
+                u = UCase$(CodePart(L(i)))
+                sMark = ""
+                bUses = (CountWord(u, sNameU) > 0)
+                If i <= nDecl Then
+                    If bUses And (StartsWithWord(u, "IMPLEMENTS") Or CountWord(u, "WITHEVENTS") > 0) Then bEvents = True
+                Else
+                    sProcU = DeclaredProc(u)
+                    If sProcU = sNameU Then
+                        sMark = "* definition  "
+                    ElseIf bEvents And Left$(sProcU, Len(sNameU) + 1) = sNameU & "_" Then
+                        sMark = "* event  "
+                        bUses = True
+                    End If
+                End If
+                If bUses Then
                     If i <= nDecl Then
                         sWhere = "(Declarations)"
                     Else
                         pname = cm.ProcOfLine(i, pk)
                         sWhere = pname
-                        If UCase$(pname) = sNameU Then
-                            If cm.ProcBodyLine(pname, pk) = i Then sMark = "* definition  "
-                        End If
                     End If
                     sSection = sSection & "  Line " & PadRight(CStr(i), 6) & PadRight("[" & sWhere & "]", 32) & _
                                sMark & TrimWS(L(i)) & vbCrLf
@@ -71,7 +85,8 @@ Public Sub FindReferences()
 End Sub
 
 ' Selected text if a single-line selection exists, otherwise the identifier under the cursor.
-' sQual receives the object before a dot ("frmMain" for frmMain.Foo), or "".
+' sQual receives the object before a dot ("frmMain" for frmMain.Foo), "" if there is
+' no dot, or "." if the object is not a plain name (.Foo, a.b.Foo, x(1).Foo).
 Public Function NameAtCursor(cp As VBIDE.CodePane, sQual As String) As String
     Dim sl As Long, sc As Long, el As Long, ec As Long, s As String, a As Long, b As Long, q As Long
 
@@ -98,7 +113,7 @@ Public Function NameAtCursor(cp As VBIDE.CodePane, sQual As String) As String
     End If
 
     ' qualifier: identifier right before a "."
-    If a > 2 Then
+    If a > 1 Then
         If Mid$(s, a - 1, 1) = "." Then
             q = a - 1
             Do While q > 1
@@ -106,6 +121,11 @@ Public Function NameAtCursor(cp As VBIDE.CodePane, sQual As String) As String
                 q = q - 1
             Loop
             sQual = Mid$(s, q, a - 1 - q)
+            If Len(sQual) = 0 Then
+                sQual = "."
+            ElseIf q > 1 Then
+                If Mid$(s, q - 1, 1) = "." Then sQual = "."
+            End If
         End If
     End If
 End Function
