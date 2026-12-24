@@ -123,7 +123,16 @@ Private Sub GoToHit(prj As VBIDE.VBProject, h As Variant, ByVal sName As String)
     Set cm = comp.CodeModule
     cm.CodePane.Show
     col = InStr(1, cm.Lines(lineNo, 1), sName, vbTextCompare)
-    If col = 0 Then col = 1
+    ' the name may be on a continuation line of the declaration
+    Do While col = 0 And lineNo < cm.CountOfLines
+        If Not HasContinuation(CodePart(cm.Lines(lineNo, 1))) Then Exit Do
+        lineNo = lineNo + 1
+        col = InStr(1, cm.Lines(lineNo, 1), sName, vbTextCompare)
+    Loop
+    If col = 0 Then
+        lineNo = h(1)
+        col = 1
+    End If
     cm.CodePane.TopLine = IMax(1, lineNo - 3)
     cm.CodePane.SetSelection lineNo, col, lineNo, col + Len(sName)
 End Sub
@@ -145,7 +154,7 @@ End Sub
 
 ' Parameters (declaration lines bodyL..declEnd) and Dim/Static/Const in the body
 Private Sub SearchLocals(ByVal sComp As String, L() As String, ByVal bodyL As Long, ByVal declEnd As Long, ByVal endL As Long, ByVal sNameU As String)
-    Dim i As Long, sDecl As String, sCode As String, u As String, p As Long, depth As Long
+    Dim i As Long, j As Long, sDecl As String, sCode As String, u As String, p As Long, depth As Long
     Dim ch As String, sPiece As String, nm As Variant, w As String
 
     ' parameters: text between the first "(" and its matching ")"
@@ -182,7 +191,7 @@ Private Sub SearchLocals(ByVal sComp As String, L() As String, ByVal bodyL As Lo
 
     ' local declarations
     For i = declEnd + 1 To endL
-        sCode = CodePart(L(i))
+        sCode = LogicalCode(L, i, endL, j)
         u = UCase$(sCode)
         If StartsWithWord(u, "DIM") Or StartsWithWord(u, "STATIC") Or StartsWithWord(u, "CONST") Then
             For Each nm In DeclNames(Mid$(sCode, Len(FirstIdent(sCode)) + 1))
@@ -195,7 +204,7 @@ End Sub
 ' Declarations section and procedures of one module.
 ' bOther = True: the module is not the current one, so Private members are skipped.
 Private Sub SearchModule(cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal bOther As Boolean)
-    Dim L() As String, n As Long, i As Long, nDecl As Long, sComp As String
+    Dim L() As String, n As Long, i As Long, j As Long, nDecl As Long, sComp As String
     Dim sCode As String, u As String, u2 As String, sRest As String, r As String
     Dim bPrivate As Boolean, sBlock As String, bSkipBlock As Boolean, nm As Variant
     Dim lineNo As Long, pname As String, pk As vbext_ProcKind, startL As Long, cnt As Long, bodyL As Long
@@ -208,7 +217,7 @@ Private Sub SearchModule(cm As VBIDE.CodeModule, ByVal sNameU As String, ByVal b
     If nDecl > n Then nDecl = n
 
     For i = 1 To nDecl
-        sCode = CodePart(L(i))
+        sCode = LogicalCode(L, i, nDecl, j)
         u = UCase$(sCode)
         If Len(sBlock) > 0 Then
             If StartsWithWord(u, "END " & sBlock) Then

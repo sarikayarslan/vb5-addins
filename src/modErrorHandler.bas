@@ -40,7 +40,13 @@ Public Sub InsertErrorHandler()
     End If
 
     sKind = ProcKindWord(StripModifiers(UCase$(CodePart(L(bodyL)))))
+    EnsureSettingsFiles
+    If Not SettingsFileOK(TemplatePath()) Then Exit Sub
     LoadTemplate sTop, sBottom
+    If Len(sTop) = 0 And Len(sBottom) = 0 Then
+        MsgBox "The template has no text under [TOP] or [BOTTOM]:" & vbCrLf & TemplatePath(), vbExclamation, APP_TITLE
+        Exit Sub
+    End If
     sTop = FillPlaceholders(sTop, pname, sKind, cm.Parent.Name)
     sBottom = FillPlaceholders(sBottom, pname, sKind, cm.Parent.Name)
 
@@ -52,7 +58,6 @@ End Sub
 Private Sub LoadTemplate(sTop As String, sBottom As String)
     Dim v As Variant, i As Long, ln As String, t As String, sect As String
 
-    EnsureSettingsFiles
     v = SplitStr(ReplaceAll(ReadTextFile(TemplatePath()), vbCrLf, vbLf), vbLf)
     For i = 0 To UBound(v)
         ln = v(i)

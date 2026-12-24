@@ -249,6 +249,39 @@ Public Function HasContinuation(ByVal code As String) As Boolean
     HasContinuation = (code = "_") Or (Right$(code, 2) = " _")
 End Function
 
+' Code of the logical line that starts at L(i): " _" continuations are joined.
+' j receives its last physical line (never past hi).
+Public Function LogicalCode(L() As String, ByVal i As Long, ByVal hi As Long, j As Long) As String
+    Dim s As String
+    s = CodePart(L(i))
+    j = i
+    Do While HasContinuation(s) And j < hi
+        j = j + 1
+        s = Left$(s, Len(s) - 1) & " " & CodePart(L(j))
+    Loop
+    LogicalCode = s
+End Function
+
+' True if the line ends in a comment that continues on the next line
+Public Function CommentContinues(ByVal s As String) As Boolean
+    Dim i As Long, ch As String, inQ As Boolean
+    s = TrimWS(s)
+    If Right$(s, 2) <> " _" Then Exit Function
+    If UCase$(Left$(s, 4)) = "REM " Then
+        CommentContinues = True
+        Exit Function
+    End If
+    For i = 1 To Len(s)
+        ch = Mid$(s, i, 1)
+        If ch = """" Then
+            inQ = Not inQ
+        ElseIf ch = "'" And Not inQ Then
+            CommentContinues = True
+            Exit Function
+        End If
+    Next
+End Function
+
 ' Whole-word occurrences of word in text (binary compare: pass both upper case)
 Public Function CountWord(sText As String, ByVal sWord As String) As Long
     Dim p As Long, n As Long, L As Long

@@ -95,14 +95,15 @@ Public Sub IndentRange(L() As String, ByVal lo As Long, ByVal hi As Long)
 
     i = lo
     Do While i <= hi
-        ' build the logical line (joins " _" continuations)
         sCode = CodePart(L(i))
-        sLogical = sCode
-        j = i
-        Do While HasContinuation(sLogical) And j < hi
-            j = j + 1
-            sLogical = Left$(sLogical, Len(sLogical) - 1) & " " & CodePart(L(j))
-        Loop
+        sLogical = LogicalCode(L, i, hi, j)
+        ' a comment ending in " _" swallows the next line
+        If CommentContinues(L(j)) Then
+            Do While j < hi
+                j = j + 1
+                If Right$(TrimWS(L(j)), 2) <> " _" Then Exit Do
+            Loop
+        End If
 
         oldInd = Len(L(i)) - Len(LTrimWS(L(i)))
         If Len(TrimWS(L(i))) = 0 Then
@@ -140,14 +141,53 @@ Public Sub IndentRange(L() As String, ByVal lo As Long, ByVal hi As Long)
     Loop
 End Sub
 
-' Returns the indent level of a logical line and updates the block stack
+' Returns the indent level of a logical line and updates the block stack.
+' Every ":"-separated statement counts, so "For ...: x: Next" is balanced.
 Private Function Classify(ByVal sLogical As String) As Long
+    Dim p As Long, lvl As Long, bRest As Boolean, sStmt As String
+    Do
+        p = StatementEnd(sLogical)
+        If p = 0 Then
+            sStmt = sLogical
+        Else
+            sStmt = Left$(sLogical, p - 1)
+        End If
+        lvl = ClassifyStatement(sStmt, p > 0)
+        If Not bRest Then Classify = lvl
+        bRest = True
+        If p = 0 Then Exit Do
+        ' the rest of a single-line If belongs to that If
+        If StartsWithWord(UCase$(TrimWS(sStmt)), "IF") Then Exit Do
+        sLogical = Mid$(sLogical, p + 1)
+    Loop
+End Function
+
+' Position of the ":" that ends the first statement (":=" does not count), or 0
+Private Function StatementEnd(ByVal s As String) As Long
+    Dim p As Long
+    p = InStr(1, s, ":")
+    Do While p > 0
+        If Mid$(s, p + 1, 1) <> "=" Then Exit Do
+        p = InStr(p + 1, s, ":")
+    Loop
+    StatementEnd = p
+End Function
+
+Private Function ClassifyStatement(ByVal sStmt As String, ByVal bMore As Boolean) As Long
     Dim u As String, i As Long, n As Long
 
-    u = StripModifiers(UCase$(TrimWS(sLogical)))
-    Classify = mSP
+    u = UCase$(TrimWS(sStmt))
+    ClassifyStatement = mSP
     If Len(u) = 0 Then Exit Function
     If Left$(u, 1) = "#" Then Exit Function
+
+    ' members of a Type/Enum may be named like keywords ("Type As Long")
+    If TopKind() = "TYPE" Or TopKind() = "ENUM" Then
+        If StartsWithWord(u, "END " & TopKind()) Then PopTo TopKind()
+        ClassifyStatement = mSP
+        Exit Function
+    End If
+    u = StripModifiers(u)
 
     If StartsWithWord(u, "END") Then
         If StartsWithWord(u, "END SUB") Or StartsWithWord(u, "END FUNCTION") Or StartsWithWord(u, "END PROPERTY") Then
@@ -163,7 +203,7 @@ Private Function Classify(ByVal sLogical As String) As Long
         ElseIf StartsWithWord(u, "END ENUM") Then
             PopTo "ENUM"
         End If
-        Classify = mSP
+        ClassifyStatement = mSP
     ElseIf StartsWithWord(u, "NEXT") Then
         n = 1
         For i = 1 To Len(u)
@@ -172,18 +212,18 @@ Private Function Classify(ByVal sLogical As String) As Long
         For i = 1 To n
             PopTo "FOR"
         Next
-        Classify = mSP
+        ClassifyStatement = mSP
     ElseIf StartsWithWord(u, "LOOP") Then
         PopTo "DO"
-        Classify = mSP
+        ClassifyStatement = mSP
     ElseIf StartsWithWord(u, "WEND") Then
         PopTo "WHILE"
-        Classify = mSP
+        ClassifyStatement = mSP
     ElseIf StartsWithWord(u, "ELSEIF") Or StartsWithWord(u, "ELSE") Then
-        If TopKind() = "IF" Then Classify = mSP - 1
+        If TopKind() = "IF" Then ClassifyStatement = mSP - 1
     ElseIf StartsWithWord(u, "CASE") Then
         If TopKind() = "CASE" Then mSP = mSP - 1
-        Classify = mSP
+        ClassifyStatement = mSP
         Push "CASE"
     ElseIf StartsWithWord(u, "SELECT") Then
         Push "SELECT"
@@ -194,7 +234,7 @@ Private Function Classify(ByVal sLogical As String) As Long
     ElseIf StartsWithWord(u, "ENUM") Then
         Push "ENUM"
     ElseIf StartsWithWord(u, "IF") Then
-        If EndsWithWord(u, "THEN") Then Push "IF"     ' block If only
+        If EndsWithWord(u, "THEN") And Not bMore Then Push "IF"     ' block If only
     ElseIf StartsWithWord(u, "FOR") Then
         Push "FOR"
     ElseIf StartsWithWord(u, "DO") Then

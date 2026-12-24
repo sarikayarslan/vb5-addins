@@ -22,15 +22,24 @@ Public Sub RunCommand(ByVal sCmd As String)
     Case "AUDIT":    AuditProject
     Case "SETTINGS"
         EnsureSettingsFiles
-        OpenInNotepad IniPath()
+        If SettingsFileOK(IniPath()) Then OpenInNotepad IniPath()
     Case "TEMPLATE"
         EnsureSettingsFiles
-        OpenInNotepad TemplatePath()
+        If SettingsFileOK(TemplatePath()) Then OpenInNotepad TemplatePath()
     End Select
     Exit Sub
 Fail:
     MsgBox "Error " & Err.Number & ": " & Err.Description, vbExclamation, APP_TITLE
 End Sub
+
+' EnsureSettingsFiles cannot write next to a DLL in a protected folder: say so
+Public Function SettingsFileOK(ByVal sPath As String) As Boolean
+    SettingsFileOK = FileExists(sPath)
+    If Not SettingsFileOK Then
+        MsgBox "This file is missing and could not be created:" & vbCrLf & sPath & vbCrLf & vbCrLf & _
+               "Move VB5Tools.dll to a folder you can write to and register it again.", vbExclamation, APP_TITLE
+    End If
+End Function
 
 '--------------------------------------------------------------
 ' Run once from the Immediate window (type: AddToINI) after

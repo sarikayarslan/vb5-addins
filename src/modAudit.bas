@@ -225,14 +225,15 @@ End Sub
 ' Private/Dim variables, constants and API declarations in the declarations section
 Private Sub CheckModuleLevel(S() As String, ByVal nDecl As Long, sModU As String)
     Dim i As Long, u As String, sRest As String, uRest As String, bInBlock As Boolean
-    Dim nm As Variant
+    Dim nm As Variant, sLine As String, j As Long
 
     For i = 1 To nDecl
-        u = UCase$(S(i))
+        sLine = LogicalCode(S, i, nDecl, j)
+        u = UCase$(sLine)
         If bInBlock Then
             If StartsWithWord(u, "END TYPE") Or StartsWithWord(u, "END ENUM") Then bInBlock = False
         ElseIf StartsWithWord(u, "PRIVATE") Or StartsWithWord(u, "DIM") Then
-            sRest = TrimWS(Mid$(S(i), Len(FirstIdent(S(i))) + 1))
+            sRest = TrimWS(Mid$(sLine, Len(FirstIdent(sLine)) + 1))
             uRest = UCase$(sRest)
             If StartsWithWord(uRest, "TYPE") Or StartsWithWord(uRest, "ENUM") Then
                 bInBlock = True
@@ -312,11 +313,12 @@ Private Sub CheckProcedures(comp As VBIDE.VBComponent, cm As VBIDE.CodeModule, S
 End Sub
 
 Private Sub CheckLocals(S() As String, ByVal bodyL As Long, ByVal endL As Long, ByVal pname As String, sProcU As String)
-    Dim i As Long, u As String, nm As Variant
+    Dim i As Long, j As Long, u As String, nm As Variant, sLine As String
     For i = bodyL + 1 To endL
-        u = UCase$(S(i))
+        sLine = LogicalCode(S, i, endL, j)
+        u = UCase$(sLine)
         If StartsWithWord(u, "DIM") Or StartsWithWord(u, "STATIC") Then
-            For Each nm In DeclNames(Mid$(S(i), Len(FirstIdent(S(i))) + 1))
+            For Each nm In DeclNames(Mid$(sLine, Len(FirstIdent(sLine)) + 1))
                 ReportIfUnused CStr(nm), "Variable in " & pname & ":", sProcU, i
             Next
         End If

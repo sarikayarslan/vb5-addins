@@ -32,7 +32,7 @@ VB5Tools.Connect=0
 
 ## Settings
 
-The first time it runs, the add-in creates two files next to the DLL:
+The first time it runs, the add-in creates two files next to the DLL, so keep the DLL in a folder you can write to:
 
 - **`VB5Tools.ini`** (*VB5 Tools → Settings...*)
   - `[Indent]`: `Width` (default 4) and `FixedContinuation` (1 = continuation lines get one extra level, 0 = keep their relative alignment).
@@ -55,16 +55,20 @@ ErrHandler:
 
 ## Notes and limitations
 
-- **Back up or commit your code before you run *Indent Project* for the first time.** The indenter only rewrites lines whose indentation changed, but it is a heuristic, not a full VB parser.
+- **Back up or commit your code before you run *Indent Project* for the first time.** The indenter only rewrites lines whose indentation changed, but it is a heuristic, not a full VB parser. Don't count on the editor's Undo to revert a whole module or project.
 - "Unused" findings in the audit are also heuristic. Before you delete anything, check for code that is called late-bound (through `Object`), called from another project, or listed as `Public` members of public classes in ActiveX projects. Public members of class modules and user controls are not checked, for this reason.
 - If your files are under source control and not checked out, they are read-only. VB lets you change the code in memory, but it can't save it.
 - Reports go to `%TEMP%\VB5Tools_Audit.txt` and `%TEMP%\VB5Tools_References.txt` and open in Notepad.
 - Find References matches by name. Members of other objects that have the same name (for example `.Caption`) are listed too.
 - It should also work in VB6 after you switch the Extensibility reference to `VB6EXT.OLB`. This hasn't been tested.
 
+## Tests
+
+`python tests/run_tests.py` (Windows, Python 3) runs the indenter and declaration parser under VBScript and checks the source files for common VB5 problems. It doesn't replace a build in VB5.
+
 ## Status
 
-Early version (1.0). Issues and pull requests are welcome.
+Early version (1.0). It has not been compiled in VB5 yet, so the first build may need small fixes. Issues and pull requests are welcome.
 
 ## License
 
