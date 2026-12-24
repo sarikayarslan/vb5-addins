@@ -34,9 +34,11 @@ def port():
     code = "\n\n".join([
         procs("modUtil.bas", ["IMax", "LTrimWS", "TrimWS", "FirstIdent", "StartsWithWord", "EndsWithWord",
                               "StripModifiers", "CodePart", "HasContinuation", "LogicalCode", "CommentContinues",
-                              "WordPos", "DeclaredProc", "TypeOfName"]),
+                              "WordPos", "DeclaredProc", "TypeOfName",
+                              "SplitStr", "ReplaceAll"]),
         procs("modIndent.bas", ["IndentRange", "Classify", "StatementEnd", "ClassifyStatement",
                                 "IsLabel", "Push", "TopKind", "PopTo"]),
+        procs("modFindForm.bas", ["FormCaption"]),
         procs("modAudit.bas", ["DeclNames", "AddDeclName"]),
     ])
     code = code.replace('Mid$(s, i, 1) = " "', 's = Left(s, i - 1) & " " & Mid(s, i + 1)')
@@ -78,6 +80,7 @@ Sub TestDecl(src)
   s = LogicalCode(L, 1, UBound(L), j)
   WScript.Echo DeclNames(Mid(s, Len(FirstIdent(s)) + 1)).Text
 End Sub
+Sub TestCaption(src): WScript.Echo "[" & FormCaption(Replace(src, "|", vbCrLf)) & "]": End Sub
 SetLocale 1055
 '''
 
@@ -174,6 +177,16 @@ INDENT_FULL = {
         "Sub A()|    If a And _|       b Then|        c|    End If|End Sub"),
 }
 
+HEAD = "VERSION 5.00|Begin VB.Form frmX |"
+CAPTIONS = {
+    HEAD + '   Caption         =   "Customer card"|   Begin VB.Label a |      Caption         =   "No"|   End|End|':
+        "[Customer card]",
+    HEAD + '   Begin VB.Label a |      Caption = "No"|   End|   Caption = "R&&D ""x"""|End|': '[R&D "x"]',
+    HEAD + '   Begin VB.Label a |      Caption = "No"|   End|End|Attribute VB_Name = "frmX"|': "[]",
+    HEAD + '   Caption = $"frmX.frx":0000|End|': "[]",
+    HEAD + '   Caption = ""|End|': "[]",
+}
+
 DECL = {
     "Dim a As Long, b(1 To 3, 2) As String, c$": "<a><b><c>",
     "Dim a As Long, _|    b As String": "<a><b>",
@@ -215,6 +228,7 @@ def main():
         flat = [re.sub(r"^(\d+) +", r"\1 ", s.strip()) for s in lines]
         cases.append((name, "TestIndent", "|".join(flat), "|".join(lines)))
     cases += [(n, "TestIndent", src, want) for n, (src, want) in INDENT_FULL.items()]
+    cases += [(f"caption {want}", "TestCaption", src, want) for src, want in CAPTIONS.items()]
     cases += [(src, "TestDecl", src, want) for src, want in DECL.items()]
 
     cases += [(f"type of {n} in {d}", "WScript.Echo TypeOfName", d + '", "' + n, w) for (d, n), w in TYPES.items()]

@@ -20,7 +20,9 @@ Public Sub RunCommand(ByVal sCmd As String)
     Case "IND_MOD":  IndentCurrentModule
     Case "IND_PRJ":  IndentProject
     Case "AUDIT":    AuditProject
-    Case "DIFF":     ShowDifferences
+    Case "FORM":     FindForm
+    Case "DIFF":     RunSourceSafe "DIFFERENCE", "Show Differences"
+    Case "HIST":     RunSourceSafe "HISTORY", "Show History"
     Case "SETTINGS"
         EnsureSettingsFiles
         If SettingsFileOK(IniPath()) Then OpenInNotepad IniPath()
@@ -72,9 +74,10 @@ Public Sub EnsureSettingsFiles()
         s = s & "CheckUnusedProcedures=1" & vbCrLf
         s = s & "CheckNaming=1" & vbCrLf
         s = s & "CheckErrorHandlers=0" & vbCrLf
-        s = s & vbCrLf & "[SourceSafe]" & vbCrLf
-        s = s & "; 1 = Show Differences on the right-click menu of the Project window (restart VB)" & vbCrLf
-        s = s & "ShowDifferencesMenu=1" & vbCrLf
+        s = s & vbCrLf & "; Items on the right-click menus, 1 = on (restart VB after a change)" & vbCrLf
+        s = s & "[RightClick]" & vbCrLf
+        s = s & "CodeWindow=1" & vbCrLf
+        s = s & "SourceSafe=1" & vbCrLf
         s = s & vbCrLf & "; Allowed name prefixes, comma separated. Empty value = not checked." & vbCrLf
         s = s & "[ComponentPrefixes]" & vbCrLf
         s = s & "Form=frm" & vbCrLf

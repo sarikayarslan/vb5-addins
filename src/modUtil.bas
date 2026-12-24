@@ -9,6 +9,8 @@ Option Explicit
 Private Declare Function GetPrivateProfileString Lib "kernel32" Alias "GetPrivateProfileStringA" (ByVal lpApplicationName As String, ByVal lpKeyName As String, ByVal lpDefault As String, ByVal lpReturnedString As String, ByVal nSize As Long, ByVal lpFileName As String) As Long
 Private Declare Function GetTempPath Lib "kernel32" Alias "GetTempPathA" (ByVal nBufferLength As Long, ByVal lpBuffer As String) As Long
 
+Private Const MAX_CHOICES As Long = 15       ' an InputBox prompt holds about 1024 characters
+
 '==== Paths ===================================================
 
 Public Function AddSlash(ByVal s As String) As String
@@ -354,6 +356,32 @@ Public Function CountWord(sText As String, ByVal sWord As String) As Long
     Loop
     CountWord = n
 End Function
+
+'==== Dialogs =================================================
+
+' Lets the user pick an item by number; returns 0 if cancelled
+Public Function PickFromList(ByVal sPrompt As String, cItems As Collection) As Long
+    Dim i As Long, s As String, sAns As String
+    For i = 1 To cItems.Count
+        If i > MAX_CHOICES Then
+            s = s & "(" & (cItems.Count - MAX_CHOICES) & " more not shown)" & vbCrLf
+            Exit For
+        End If
+        s = s & i & ")  " & cItems(i) & vbCrLf
+    Next
+    sAns = TrimWS(InputBox(sPrompt & vbCrLf & "Type the number to go to:" & vbCrLf & vbCrLf & s, APP_TITLE, "1"))
+    If Len(sAns) = 0 Or Len(sAns) > 4 Then Exit Function
+    If Not IsNumeric(sAns) Then Exit Function
+    i = CLng(sAns)
+    If i >= 1 And i <= cItems.Count Then PickFromList = i
+End Function
+
+' Shows the designer of a component, or its code if it has none
+Public Sub OpenDesigner(comp As VBIDE.VBComponent)
+    On Error Resume Next
+    comp.Activate
+    If Err.Number <> 0 Then comp.CodeModule.CodePane.Show
+End Sub
 
 '==== Code modules ============================================
 

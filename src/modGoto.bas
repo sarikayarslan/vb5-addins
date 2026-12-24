@@ -9,8 +9,6 @@ Attribute VB_Name = "modGoto"
 '==============================================================
 Option Explicit
 
-Private Const MAX_CHOICES As Long = 15
-
 Private mHits As Collection     ' items: Array(componentName, line, description)
 
 Public Sub GoToDefinition()
@@ -126,7 +124,7 @@ Private Sub AddHit(ByVal sComp As String, ByVal lineNo As Long, ByVal sDesc As S
 End Sub
 
 Private Sub ShowResult(prj As VBIDE.VBProject, ByVal sName As String)
-    Dim i As Long, s As String, sAns As String, h As Variant
+    Dim i As Long, h As Variant, cItems As New Collection
 
     If mHits.Count = 0 Then
         MsgBox "No definition of '" & sName & "' found in this project." & vbCrLf & _
@@ -140,19 +138,11 @@ Private Sub ShowResult(prj As VBIDE.VBProject, ByVal sName As String)
     End If
 
     For i = 1 To mHits.Count
-        If i > MAX_CHOICES Then
-            s = s & "(" & (mHits.Count - MAX_CHOICES) & " more not shown)" & vbCrLf
-            Exit For
-        End If
         h = mHits(i)
-        s = s & i & ")  " & h(0) & IIf(h(1) > 0, "  line " & h(1), "") & "  -  " & h(2) & vbCrLf
+        cItems.Add h(0) & IIf(h(1) > 0, "  line " & h(1), "") & "  -  " & h(2)
     Next
-    sAns = InputBox("'" & sName & "' is defined in more than one place." & vbCrLf & _
-                    "Type the number to go to:" & vbCrLf & vbCrLf & s, APP_TITLE, "1")
-    If Len(sAns) = 0 Then Exit Sub
-    If Not IsNumeric(sAns) Then Exit Sub
-    i = CLng(sAns)
-    If i >= 1 And i <= mHits.Count Then GoToHit prj, mHits(i), sName
+    i = PickFromList("'" & sName & "' is defined in more than one place.", cItems)
+    If i > 0 Then GoToHit prj, mHits(i), sName
 End Sub
 
 Private Sub GoToHit(prj As VBIDE.VBProject, h As Variant, ByVal sName As String)
@@ -162,9 +152,7 @@ Private Sub GoToHit(prj As VBIDE.VBProject, h As Variant, ByVal sName As String)
     lineNo = h(1)
     If lineNo <= 0 Then
         ' component or control: show its designer if it has one, else its code
-        On Error Resume Next
-        comp.Activate
-        If Err.Number <> 0 Then comp.CodeModule.CodePane.Show
+        OpenDesigner comp
         Exit Sub
     End If
 

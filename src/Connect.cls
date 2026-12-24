@@ -18,9 +18,9 @@ Implements IDTExtensibility
 
 Private mPopup As Object            ' CommandBarPopup holding our menu items
 Private mHandlers As Collection     ' MenuHandler objects (must stay alive)
-Private mExtra As Collection        ' our items on the Project window menus
+Private mExtra As Collection        ' our items on the right-click menus
 
-Private Const DIFF_TAG As String = "VB5Tools.Diff"
+Private Const ITEM_TAG As String = "VB5Tools.Item"
 
 Private Sub IDTExtensibility_OnConnection(ByVal VBInst As Object, ByVal ConnectMode As vbext_ConnectMode, ByVal AddInInst As VBIDE.AddIn, custom() As Variant)
     Dim bar As Object
@@ -42,13 +42,14 @@ Private Sub IDTExtensibility_OnConnection(ByVal VBInst As Object, ByVal ConnectM
     AddItem "Insert &Error Handler", "ERR", False
     AddItem "Go to &Definition", "GOTO", True
     AddItem "Find &References", "REFS", False
+    AddItem "&Find Form by Caption...", "FORM", False
     AddItem "Indent &Procedure", "IND_PROC", True
     AddItem "Indent &Module", "IND_MOD", False
     AddItem "Indent Pro&ject", "IND_PRJ", False
     AddItem "&Audit Project", "AUDIT", True
     AddItem "&Settings...", "SETTINGS", True
     AddItem "Edit Error &Template...", "TEMPLATE", False
-    If IniReadLong("SourceSafe", "ShowDifferencesMenu", 1) = 1 Then AddDiffItems
+    AddRightClickItems
     Exit Sub
 
 Fail:
@@ -75,30 +76,56 @@ Private Function AddButton(ByVal ctls As Object, ByVal sCaption As String, ByVal
     Set AddButton = btn
 End Function
 
-' "Show Differences" on the right-click menus of the Project window.
+' Items on the right-click menus of the Project and code windows.
 ' A failure here must not stop the rest of the add-in.
-Private Sub AddDiffItems()
-    Dim bar As Object, btn As Object, sName As String, i As Long
+Private Sub AddRightClickItems()
+    Dim bar As Object, sName As String, bCode As Boolean, bVSS As Boolean
 
     On Error Resume Next
     Set mExtra = New Collection
+    bCode = (IniReadLong("RightClick", "CodeWindow", 1) = 1)
+    bVSS = (IniReadLong("RightClick", "SourceSafe", 1) = 1)
+
     For Each bar In gVBInst.CommandBars
         sName = ""
         sName = bar.Name
-        If Left$(sName, 14) = "Project Window" And InStr(sName, "Break") = 0 And InStr(sName, "Insert") = 0 Then
-            ' remove a leftover from a VB session that crashed
-            For i = bar.Controls.Count To 1 Step -1
-                sName = ""
-                sName = bar.Controls(i).Tag
-                If sName = DIFF_TAG Then bar.Controls(i).Delete
-            Next
-            Set btn = Nothing
-            Set btn = AddButton(bar.Controls, "Show Differences (SourceSafe)", "DIFF", True)
-            If Not btn Is Nothing Then
-                btn.Tag = DIFF_TAG
-                mExtra.Add btn
+        If InStr(sName, "Break") = 0 And InStr(sName, "Insert") = 0 Then
+            If Left$(sName, 14) = "Project Window" Then
+                RemoveLeftovers bar
+                If bVSS Then
+                    AddRightClick bar, "Show Differences (SourceSafe)", "DIFF", True
+                    AddRightClick bar, "Show History (SourceSafe)", "HIST", False
+                End If
+            ElseIf Left$(sName, 11) = "Code Window" Then
+                RemoveLeftovers bar
+                If bCode Then
+                    AddRightClick bar, "Go to Definition (VB5 Tools)", "GOTO", True
+                    AddRightClick bar, "Find References", "REFS", False
+                    AddRightClick bar, "Insert Error Handler", "ERR", False
+                    AddRightClick bar, "Indent Procedure", "IND_PROC", False
+                End If
             End If
         End If
+    Next
+End Sub
+
+Private Sub AddRightClick(ByVal bar As Object, ByVal sCaption As String, ByVal sCmd As String, ByVal bBeginGroup As Boolean)
+    Dim btn As Object
+    On Error Resume Next
+    Set btn = AddButton(bar.Controls, sCaption, sCmd, bBeginGroup)
+    If btn Is Nothing Then Exit Sub
+    btn.Tag = ITEM_TAG
+    mExtra.Add btn
+End Sub
+
+' Items left behind by a VB session that crashed
+Private Sub RemoveLeftovers(ByVal bar As Object)
+    Dim i As Long, sTag As String
+    On Error Resume Next
+    For i = bar.Controls.Count To 1 Step -1
+        sTag = ""
+        sTag = bar.Controls(i).Tag
+        If sTag = ITEM_TAG Then bar.Controls(i).Delete
     Next
 End Sub
 

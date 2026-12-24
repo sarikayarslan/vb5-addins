@@ -8,8 +8,11 @@ A small, free add-in for the **Visual Basic 5.0 IDE (SP3)**. It adds a **VB5 Too
 | **Go to Definition** | Jumps to where the name under the cursor is declared: a local variable, a parameter, a module-level variable, a constant, a `Type`/`Enum`, an API declaration, a procedure, or a control. It follows VB's scope rules: current procedure → current module → public names of standard modules. `frmX.Foo` looks only in `frmX`, and `f.Foo` looks in the type `f` is declared as. If the type is unknown (`As Object`), you pick from a numbered list. |
 | **Find References** | Lists every line in the project that uses the name under the cursor (or the selected name), with its module, procedure and line number. Event procedures of a control (`cmdOK_Click`) are listed too. Comments and string contents are ignored. |
 | **Indent Procedure / Module / Project** | Re-indents code: `If`, `For`, `Do`, `While`, `With`, `Select Case`, `Type`, `Enum`, and line continuations. Labels and line numbers stay in column 1. |
-| **Show Differences (SourceSafe)** | On the right-click menu of the Project window. Runs *Tools → SourceSafe → Show Differences* for the selected file. Needs the Visual SourceSafe add-in. |
+| **Find Form by Caption** | Type part of a form's title ("Customer card") or name to open its designer. Captions are read from the saved files. |
+| **Show Differences / Show History (SourceSafe)** | On the right-click menu of the Project window. Runs the same command from *Tools → SourceSafe* for the selected file. Needs the Visual SourceSafe add-in. |
 | **Audit Project** | Writes a text report: missing `Option Explicit`, unused variables, constants, API declarations and procedures, and form/control names that don't use the expected prefixes. |
+
+*Go to Definition*, *Find References*, *Insert Error Handler* and *Indent Procedure* are also on the right-click menu of the code window.
 
 It is written in plain VB5. It has no external dependencies, and you don't need a Microsoft Office install.
 
@@ -38,7 +41,7 @@ The first time it runs, the add-in creates two files next to the DLL, so keep th
 - **`VB5Tools.ini`** (*VB5 Tools → Settings...*)
   - `[Indent]`: `Width` (default 4) and `FixedContinuation` (1 = continuation lines get one extra level, 0 = keep their relative alignment).
   - `[Audit]`: turns each check on or off (`1`/`0`). `CheckErrorHandlers` lists procedures with no `On Error`. It is off by default.
-  - `[SourceSafe]`: set `ShowDifferencesMenu=0` to leave the right-click menu alone.
+  - `[RightClick]`: set `CodeWindow=0` or `SourceSafe=0` to leave that right-click menu alone.
   - `[ComponentPrefixes]` and `[ControlPrefixes]`: allowed name prefixes, comma separated. The key is the component type, or the control's class name (`TextBox=txt`, `MSFlexGrid=flx,grd` ...). Add or change entries to match your own naming convention. A key with no entry is not checked.
 - **`ErrorTemplate.txt`** (*VB5 Tools → Edit Error Template...*)
   - Text under `[TOP]` goes right after the procedure declaration. Text under `[BOTTOM]` goes right before `End Sub` / `End Function` / `End Property`.

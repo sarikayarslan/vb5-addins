@@ -11,6 +11,7 @@ Module=modAudit; modAudit.bas
 Module=modReferences; modReferences.bas
 Module=modGoto; modGoto.bas
 Module=modSourceSafe; modSourceSafe.bas
+Module=modFindForm; modFindForm.bas
 Startup="(None)"
 ExeName32="VB5Tools.dll"
 Name="VB5Tools"

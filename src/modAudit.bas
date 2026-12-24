@@ -8,8 +8,8 @@ Option Explicit
 ' vbext_ComponentType values
 Public Const CT_STDMODULE As Long = 1
 Private Const CT_CLASSMODULE As Long = 2
-Private Const CT_VBFORM As Long = 5
-Private Const CT_VBMDIFORM As Long = 6
+Public Const CT_VBFORM As Long = 5
+Public Const CT_VBMDIFORM As Long = 6
 Private Const CT_PROPPAGE As Long = 7
 Private Const CT_USERCONTROL As Long = 8
 Private Const CT_DOCOBJECT As Long = 9
